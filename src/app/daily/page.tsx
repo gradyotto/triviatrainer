@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import { DailyChallenge } from "@/components/daily/daily-challenge";
+import { SCORING } from "@/config/scoring";
+import { dailyPageDescription } from "@/lib/daily/copy";
 import { dailyActor } from "@/lib/daily/http";
 import { getDailyState } from "@/lib/daily/service";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Daily Challenge",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: "Daily Challenge",
+    description: dailyPageDescription(SCORING.questionCount),
+  };
+}
 
 export default async function DailyPage() {
   const actor = await dailyActor();

@@ -5,6 +5,7 @@ import { AnswerLines } from "@/components/answer-lines";
 import { ArtworkFigure } from "@/components/artwork-figure";
 import { DisputeLink } from "@/components/train/dispute-link";
 import { Button } from "@/components/ui/button";
+import { progressLabel } from "@/lib/daily/copy";
 import { analyticsHeaders } from "@/lib/tracking/browser";
 import { browserTimeZone } from "@/lib/time/zone";
 import type { GradeResult, PublicQuestion, ReviewItem } from "@/lib/train-types";
@@ -95,7 +96,7 @@ export function QuestionCard({
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Question {index + 1} of {total}
+          {progressLabel(index, total)}
         </p>
         <Button type="button" variant="ghost" size="sm" onClick={onEnd}>
           End

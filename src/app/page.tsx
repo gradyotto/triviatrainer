@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { DailyCta } from "@/components/analytics/posthog";
 import { ReviewDueCount } from "@/components/review/due-count";
 import { Button } from "@/components/ui/button";
+import { SCORING } from "@/config/scoring";
+import { homepageDailySubtitle } from "@/lib/daily/copy";
 import { isClerkConfigured } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -35,8 +37,7 @@ export default function HomePage() {
           Trivia Trainer
         </h1>
         <p className="text-sm leading-relaxed text-muted-foreground text-balance">
-          The same 10 questions for everyone, every day. Train when you want a
-          longer set.
+          {homepageDailySubtitle(SCORING.questionCount)}
         </p>
       </div>
       <div className="flex flex-col gap-3">
