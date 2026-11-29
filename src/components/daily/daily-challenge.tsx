@@ -7,8 +7,9 @@ import { AnswerLines } from "@/components/answer-lines";
 import { ArtworkFigure } from "@/components/artwork-figure";
 import { DisputeLink } from "@/components/train/dispute-link";
 import { Button } from "@/components/ui/button";
+import { bonusResultCopy, dailyIntro, progressLabel } from "@/lib/daily/copy";
 import { formatGameDate } from "@/lib/daily/day";
-import type { DailyPageState } from "@/lib/daily/types";
+import type { DailyBonusFeedback, DailyPageState } from "@/lib/daily/types";
 import { analyticsHeaders } from "@/lib/tracking/browser";
 
 function Countdown({ endsAt }: { endsAt: string }) {
@@ -48,6 +49,35 @@ async function postDaily(path: string, body?: unknown): Promise<DailyPageState> 
     throw new Error(payload?.error ?? "Something went wrong. Try again.");
   }
   return payload;
+}
+
+function BonusResult({ bonus }: { bonus: DailyBonusFeedback }) {
+  const copy = bonusResultCopy({
+    prompt: bonus.prompt,
+    answer: bonus.answer,
+    response: bonus.response,
+    skipped: bonus.skipped,
+    correct: bonus.correct,
+    points: bonus.points,
+    note: bonus.note,
+  });
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <p className="font-medium">{copy.heading}</p>
+      {copy.response == null ? (
+        <p>
+          {copy.answerLabel}: <span className="font-medium">{copy.answer}</span>
+        </p>
+      ) : (
+        <AnswerLines
+          response={copy.response}
+          answer={copy.answer}
+          responseLabel={copy.responseLabel}
+          answerLabel={copy.answerLabel}
+        />
+      )}
+    </div>
+  );
 }
 
 export function DailyChallenge({ initial }: { initial: DailyPageState }) {
@@ -115,8 +145,9 @@ export function DailyChallenge({ initial }: { initial: DailyPageState }) {
           </p>
           <h1 className="text-2xl font-semibold tracking-tight">Daily Challenge</h1>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Everyone gets the same fill-in questions until midnight Phoenix time.
-            One run today. It doesn&apos;t count against the free training limit.
+            {state.questionTotal == null
+              ? "Everyone gets the same fill-in questions until midnight Phoenix time. One run today. It doesn't count against the free training limit."
+              : dailyIntro(state.questionTotal)}
           </p>
         </div>
         {state.nextStartsAt ? <Countdown endsAt={state.nextStartsAt} /> : null}
@@ -255,7 +286,7 @@ export function DailyChallenge({ initial }: { initial: DailyPageState }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          Question {question.index + 1} of {question.total}
+          {progressLabel(question.index, question.total)}
         </p>
         <p className="text-sm font-medium">{state.score} pts</p>
       </div>
@@ -350,34 +381,7 @@ export function DailyChallenge({ initial }: { initial: DailyPageState }) {
             </p>
           ) : null}
           {state.feedback.bonus ? (
-            <div className="flex flex-col gap-1 text-sm">
-              <p className="font-medium">
-                {state.feedback.bonus.note
-                  ? state.feedback.bonus.note
-                  : state.feedback.bonus.skipped
-                    ? "Bonus skipped"
-                    : state.feedback.bonus.correct
-                      ? `Bonus correct +${state.feedback.bonus.points}`
-                      : "Bonus missed"}
-              </p>
-              {state.feedback.bonus.note ? (
-                <p>
-                  Bonus answer:{" "}
-                  <span className="font-medium">{state.feedback.bonus.answer}</span>
-                </p>
-              ) : (
-                <AnswerLines
-                  response={
-                    state.feedback.bonus.skipped
-                      ? "Skipped"
-                      : (state.feedback.bonus.response ?? "")
-                  }
-                  answer={state.feedback.bonus.answer}
-                  responseLabel="Your bonus answer"
-                  answerLabel="Bonus answer"
-                />
-              )}
-            </div>
+            <BonusResult bonus={state.feedback.bonus} />
           ) : null}
         </div>
       ) : null}

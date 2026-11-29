@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { Button } from "@/components/ui/button";
+import { SCORING } from "@/config/scoring";
+import { beatTodayLabel, DEFAULT_DAILY_CTA } from "@/lib/daily/copy";
 import { syncPostHogIdentity } from "@/lib/tracking/browser";
 
-const DEFAULT_CTA = "Play today's challenge";
+const DEFAULT_CTA = DEFAULT_DAILY_CTA;
 
 export function PostHogIdentity({
   clerkId,
@@ -49,7 +51,9 @@ export function DailyCta() {
       if (!posthog.__loaded) return;
       const flag = posthog.getFeatureFlag("homepage-daily-cta");
       setLabel(
-        flag === "beat-today" || flag === true ? "Beat today's 10" : DEFAULT_CTA,
+        flag === "beat-today" || flag === true
+          ? beatTodayLabel(SCORING.questionCount)
+          : DEFAULT_CTA,
       );
     };
     apply();

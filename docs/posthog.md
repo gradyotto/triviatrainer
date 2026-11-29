@@ -18,7 +18,7 @@ Person properties are `username` and `plan`. Server captures copy them onto the 
 
 ## Feature flag
 
-`homepage-daily-cta` changes the homepage button. The variant `beat-today` (or a boolean true) shows "Beat today's 10". Any other value, including a missing flag or a missing key, shows "Play today's challenge".
+`homepage-daily-cta` changes the homepage button. The app reads the variant key only. There is no flag payload, and the variant's display name in PostHog is not used. The variant `beat-today` (or a boolean true) shows `Beat today's N`, where N is `SCORING.questionCount` in `src/config/scoring.ts`. Any other value, including a missing flag or a missing key, shows "Play today's challenge".
 
 ## Events
 

@@ -22,7 +22,9 @@ import type { UserRecord } from "@/lib/users";
 import { aliasBrowserIdentity, aliasPostHogGuest } from "@/lib/tracking/posthog";
 import { challengeRank } from "./leaderboard";
 import { dailyGameDate, nextDailyStart, repeatCutoff } from "./day";
+import { isBonusPlayed } from "./copy";
 import { selectDailyQuestionIds } from "./select";
+import { attemptAfterTrim, trimmedQuestionIds } from "./set-size";
 import { dailyShareText } from "./share";
 import type {
   DailyFeedback,
@@ -84,6 +86,7 @@ function emptyState(actor: Actor, reason: DailyPageState["reason"]): DailyPageSt
     feedback: null,
     bonusPrompt: null,
     result: null,
+    questionTotal: null,
   };
 }
 
@@ -146,10 +149,12 @@ async function ensureChallenge(now: Date): Promise<{
     .from(dailyChallenges)
     .where(eq(dailyChallenges.gameDate, gameDate))
     .limit(1);
-  // A day that already exists keeps its stored question list, including sets
-  // created when the daily length was 20. New days use SCORING.questionCount.
+  // A played day keeps the length it was created with, so the Nov 27 set stays
+  // 20. An oversized set whose tail has not been answered is trimmed to
+  // SCORING.questionCount. New days are selected at that length.
   if (existing[0]) {
-    const questionsForDay = await loadPlayQuestions(existing[0].questionIds ?? []);
+    const ids = await alignStoredChallenge(existing[0], now);
+    const questionsForDay = await loadPlayQuestions(ids);
     return { id: existing[0].id, gameDate, questions: questionsForDay };
   }
 
@@ -183,7 +188,8 @@ async function ensureChallenge(now: Date): Promise<{
     gameDate,
     candidates: eligible,
     recentlyUsedIds,
-  });
+    count: SCORING.questionCount,
+  }).slice(0, SCORING.questionCount);
   if (questionIds.length === 0) return null;
 
   const inserted = await db
@@ -201,8 +207,80 @@ async function ensureChallenge(now: Date): Promise<{
         .limit(1)
     )[0];
   if (!challenge) return null;
-  const questionsForDay = await loadPlayQuestions(challenge.questionIds ?? []);
+  const ids = await alignStoredChallenge(challenge, now);
+  const questionsForDay = await loadPlayQuestions(ids);
   return { id: challenge.id, gameDate, questions: questionsForDay };
+}
+
+async function alignStoredChallenge(
+  existing: { id: string; questionIds: string[] | null },
+  now: Date,
+): Promise<string[]> {
+  const stored = existing.questionIds ?? [];
+  const ordinals = await answeredOrdinals(existing.id);
+  const aligned = trimmedQuestionIds({
+    questionIds: stored,
+    answeredOrdinals: ordinals,
+    questionCount: SCORING.questionCount,
+  });
+  const ids = [...aligned.ids];
+  const db = getDb();
+  if (aligned.trimmed) {
+    await db
+      .update(dailyChallenges)
+      .set({ questionIds: ids })
+      .where(eq(dailyChallenges.id, existing.id));
+  }
+
+  const overflow = await db
+    .select({ id: dailyAttempts.id })
+    .from(dailyAttempts)
+    .where(
+      and(
+        eq(dailyAttempts.challengeId, existing.id),
+        gte(dailyAttempts.currentIndex, ids.length),
+        sql`${dailyAttempts.status} <> 'completed'`,
+      ),
+    )
+    .limit(1);
+  if (!aligned.trimmed && !overflow[0]) return stored;
+
+  const attempts = await db
+    .select()
+    .from(dailyAttempts)
+    .where(eq(dailyAttempts.challengeId, existing.id));
+  for (const attempt of attempts) {
+    const answers = await attemptAnswers(attempt.id);
+    const next = attemptAfterTrim(
+      {
+        status: attempt.status,
+        phase: attempt.phase,
+        currentIndex: attempt.currentIndex,
+      },
+      answers.map((answer) => answer.ordinal),
+      ids.length,
+    );
+    if (!next) continue;
+    await db
+      .update(dailyAttempts)
+      .set({
+        status: next.status,
+        phase: next.phase,
+        currentIndex: next.currentIndex,
+        ...(next.status === "completed" ? { completedAt: now } : {}),
+      })
+      .where(eq(dailyAttempts.id, attempt.id));
+  }
+  return ids;
+}
+
+async function answeredOrdinals(challengeId: string): Promise<number[]> {
+  const rows = await getDb()
+    .select({ ordinal: dailyAnswers.ordinal })
+    .from(dailyAnswers)
+    .innerJoin(dailyAttempts, eq(dailyAnswers.attemptId, dailyAttempts.id))
+    .where(eq(dailyAttempts.challengeId, challengeId));
+  return rows.map((row) => row.ordinal);
 }
 
 async function findAttempt(
@@ -285,11 +363,12 @@ function feedbackFor(
 ): DailyFeedback {
   const pendingBonus = !answer.bonusResolved && question.bonusAnswers.length > 0;
   const revealFull = revealBonus || !pendingBonus;
-  const bonusPlayed =
-    answer.bonusCorrect !== null ||
-    answer.bonusSkipped ||
-    Boolean(answer.bonusResponse) ||
-    answer.bonusPoints > 0;
+  const bonusPlayed = isBonusPlayed({
+    bonusCorrect: answer.bonusCorrect,
+    bonusSkipped: answer.bonusSkipped,
+    bonusResponse: answer.bonusResponse,
+    bonusPoints: answer.bonusPoints,
+  });
   const autoAwarded =
     bonusPlayed &&
     Boolean(answer.bonusCorrect) &&
@@ -433,6 +512,7 @@ async function present(
     feedback: null,
     bonusPrompt: null,
     result: null,
+    questionTotal: challenge.questions.length,
   } satisfies Omit<DailyPageState, "phase">;
 
   if (!attempt) {

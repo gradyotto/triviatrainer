@@ -87,4 +87,6 @@ export type DailyPageState = {
   feedback: DailyFeedback | null;
   bonusPrompt: string | null;
   result: DailyResultView | null;
+  /** Stored set length for this game date. Null when the challenge is unavailable. */
+  questionTotal: number | null;
 };

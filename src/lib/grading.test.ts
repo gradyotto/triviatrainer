@@ -199,6 +199,16 @@ describe("bonus redundancy", () => {
     assert.match(masked ?? "", /____/);
     assert.match(masked ?? "", /Copernicus/);
     assert.equal((masked ?? "").includes("Nicolaus"), false);
+    assert.equal(
+      answerWithoutBonus("Alexander Fleming", ["Alexander"]),
+      "Fleming",
+    );
+    const fleming = maskBonusText(
+      "Alexander Fleming discovered penicillin in 1928 when mold contaminated a petri dish.",
+      ["Alexander"],
+    );
+    assert.equal((fleming ?? "").includes("Alexander"), false);
+    assert.match(fleming ?? "", /Fleming/);
   });
 });
 

@@ -69,7 +69,7 @@ export function SessionSummary({
             >
               {review.correct ? "Correct" : "Not quite"}
             </p>
-            <AnswerLines response={review.response || " "} answer={review.answer} />
+            <AnswerLines response={review.response} answer={review.answer} />
           </li>
         ))}
       </ol>
